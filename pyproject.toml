@@ -12,7 +12,7 @@ authors = [{ name = "SignalBridge contributors" }]
 requires-python = ">=3.13"
 dependencies = [
     "alive-progress==3.3.0",
-    "cobs==1.2.2",
+    "cobs==1.2.3",
     "matplotlib>=3.10.8",
     "numpy>=2.2.1",
     "pyserial==3.5",
