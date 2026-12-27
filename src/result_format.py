@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 from typing import Any
 
 RESULT_FORMAT_VERSION = 1
@@ -41,7 +41,7 @@ def make_result_envelope(
 
 def make_result_filename(test_type: str, run_id: str) -> str:
     """Return ``YYYYMMDD-HHMMSS-<run_id>-<type>.json``."""
-    timestamp = datetime.datetime.now(tz=datetime.UTC).strftime("%Y%m%d-%H%M%S")
+    timestamp = dt.datetime.now(tz=dt.UTC).strftime("%Y%m%d-%H%M%S")
     return f"{timestamp}-{run_id}-{test_type}.json"
 
 

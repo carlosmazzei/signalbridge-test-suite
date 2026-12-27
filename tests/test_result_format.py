@@ -94,11 +94,11 @@ class TestMakeResultFilename:
 
     def test_timestamp_is_utc(self) -> None:
         """Verify the timestamp portion comes from a controlled clock."""
-        import datetime
+        import datetime as dt
 
-        fixed = datetime.datetime(2025, 3, 15, 10, 30, 45, tzinfo=datetime.UTC)
-        with patch("result_format.datetime.datetime") as mock_dt:
-            mock_dt.now.return_value = fixed
-            mock_dt.UTC = datetime.UTC
+        fixed = dt.datetime(2025, 3, 15, 10, 30, 45, tzinfo=dt.UTC)
+        with patch("result_format.dt.datetime") as mock_datetime:
+            mock_datetime.now.return_value = fixed
+            mock_datetime.UTC = dt.UTC
             name = make_result_filename("latency", "aabbccdd")
         assert name.startswith("20250315-103045-")
