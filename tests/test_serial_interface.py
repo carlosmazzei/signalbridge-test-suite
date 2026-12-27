@@ -27,7 +27,12 @@ import serial
 from cobs import cobs
 
 from checksum import calculate_checksum
-from serial_interface import SerialCommand, SerialInterface, SerialStatistics
+from serial_interface import (
+    SerialCommand,
+    SerialInterface,
+    SerialStatistics,
+    frame_received_at,
+)
 
 if TYPE_CHECKING:
     import pytest
@@ -197,7 +202,7 @@ def test_handle_received_data_queue() -> None:
     # A valid message (COBS encoded + delimiter) still lands in the queue.
     msg = cobs.encode(b"hi")
     si._handle_received_data(msg + b"\x00", max_message_size=100)
-    out = si.message_queue.get(timeout=0.5)
+    _, out = si.message_queue.get(timeout=0.5)
     assert out == msg
     assert si.statistics.snapshot()["bytes_received"] >= len(msg) + 1
 
@@ -323,7 +328,7 @@ class TestProcessMessages:
         body = b"\xaa" + bytes([SerialCommand.ECHO_COMMAND.value]) + b"payload"
         decoded = body + calculate_checksum(body)
         raw = cobs.encode(decoded)
-        si.message_queue.put(raw)
+        si.message_queue.put((0.0, raw))
 
         si._process_messages()
 
@@ -522,8 +527,8 @@ class TestResilienceFixes:
         si = make_interface()
         si.message_queue = queue.Queue(maxsize=1)
 
-        si._enqueue_message(b"first")
-        si._enqueue_message(b"second")  # dropped, must not block
+        si._enqueue_message(b"first", 0.0)
+        si._enqueue_message(b"second", 0.0)  # dropped, must not block
 
         assert si.message_queue.qsize() == 1
         assert si.statistics.snapshot()["dropped_frames"] == 1
@@ -593,3 +598,20 @@ class TestResilienceFixes:
         finally:
             stop.set()
             thread.join(timeout=5)
+
+
+def test_arrival_time_reaches_handler_and_is_cleared_afterwards() -> None:
+    """The read-time stamp travels with the frame to the message handler."""
+    si = SerialInterface("p", 115200, 0.1)
+    seen: list[float | None] = []
+    si.set_message_handler(lambda _c, _d, _r: seen.append(frame_received_at.get()))
+    body = b"\x00\x34payload"
+    frame = cobs.encode(body + calculate_checksum(body))
+
+    with patch("serial_interface.time.perf_counter", return_value=42.0):
+        si._handle_received_data(frame + b"\x00", max_message_size=100)
+    received_at, queued = si.message_queue.get_nowait()
+    si._process_complete_message(queued, received_at)
+
+    assert seen == [42.0]
+    assert frame_received_at.get() is None

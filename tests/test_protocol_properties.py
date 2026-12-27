@@ -79,7 +79,7 @@ def test_handle_received_data_reassembles_split_frames_property(decoded: bytes) 
     for byte in wire_data:
         si._handle_received_data(bytes([byte]), max_message_size=1024)
 
-    queued = si.message_queue.get(timeout=0.5)
+    _, queued = si.message_queue.get(timeout=0.5)
     assert queued == encoded
 
 
@@ -100,8 +100,8 @@ def test_handle_received_data_ignores_empty_frames_property(
         max_message_size=1024,
     )
 
-    assert si.message_queue.get(timeout=0.5) == first
-    assert si.message_queue.get(timeout=0.5) == second
+    assert si.message_queue.get(timeout=0.5)[1] == first
+    assert si.message_queue.get(timeout=0.5)[1] == second
     with pytest.raises(queue.Empty):
         # Queue should now be empty: the extra delimiter must not create a packet.
         si.message_queue.get(timeout=0.01)
