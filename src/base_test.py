@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from result_format import FORMAT_LATENCY_SERIES, make_result_envelope
-from serial_interface import SerialCommand, SerialInterface
+from serial_interface import SerialCommand, SerialInterface, frame_received_at
 from ui_console import console
 
 if TYPE_CHECKING:
@@ -228,7 +228,7 @@ class BaseTest:
             self.latency_msg_sent[iteration_counter] = time.perf_counter()
         self.ser.write(payload)
         self.ser.flush()
-        logger.info("Published (encoded) `%s`, counter %s", payload, iteration_counter)
+        logger.debug("Published (encoded) `%s`, counter %s", payload, iteration_counter)
 
     def _reset_latency(self) -> None:
         """Clear both latency dictionaries atomically."""
@@ -256,10 +256,13 @@ class BaseTest:
             try:
                 counter_bytes = [decoded_data[3], decoded_data[4]]
                 counter = int.from_bytes(counter_bytes, byteorder="big")
+                received_at = frame_received_at.get()
+                if received_at is None:
+                    received_at = time.perf_counter()
                 with self._latency_lock:
-                    latency = time.perf_counter() - self.latency_msg_sent[counter]
+                    latency = received_at - self.latency_msg_sent[counter]
                     self.latency_msg_received[counter] = latency
-                logger.info("Message %d latency: %.5f ms", counter, latency * 1e3)
+                logger.debug("Message %d latency: %.5f ms", counter, latency * 1e3)
             except IndexError:
                 logger.info("Invalid message (Index Error)")
             except KeyError:

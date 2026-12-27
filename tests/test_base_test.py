@@ -37,7 +37,7 @@ from base_test import (
     BaseTest,
 )
 from result_format import FORMAT_LATENCY_SERIES
-from serial_interface import SerialCommand, SerialInterface
+from serial_interface import SerialCommand, SerialInterface, frame_received_at
 
 
 @pytest.fixture
@@ -1065,3 +1065,16 @@ class TestStatusSnapshotCost:
             if c.args == (STATUS_REQUEST_SPACING_S,)
         ]
         assert len(pacing_sleeps) == len(STATISTICS_ITEMS) - 1
+
+
+def test_echo_latency_uses_read_thread_arrival_time(base_test: BaseTest) -> None:
+    """Latency ends when the frame was read, not when the handler runs."""
+    base_test.latency_msg_sent[1] = 10.0
+    token = frame_received_at.set(10.5)
+    try:
+        base_test.handle_message(
+            SerialCommand.ECHO_COMMAND.value, bytes([0x00, 0x34, 0x03, 0x00, 0x01])
+        )
+    finally:
+        frame_received_at.reset(token)
+    assert base_test.latency_msg_received[1] == pytest.approx(0.5)

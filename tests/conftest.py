@@ -37,23 +37,25 @@ except (ImportError, AttributeError):  # fmt: skip
     logger.exception("Could not configure matplotlib backend.")
 
 
+# Dependencies come before their importers: a module loaded later would leave
+# earlier ones bound to a second, stale copy of it.
 MUTATED_MODULE_PATHS = (
-    "src/application_manager.py",
-    "src/base_test.py",
-    "src/baud_rate_test.py",
     "src/checksum.py",
-    "src/command_mode.py",
-    "src/latency_test.py",
     "src/logger_config.py",
-    "src/main.py",
-    "src/regression_test.py",
     "src/serial_interface.py",
+    "src/base_test.py",
+    "src/latency_test.py",
+    "src/baud_rate_test.py",
+    "src/command_mode.py",
+    "src/regression_test.py",
     "src/status_mode.py",
     "src/stress_config.py",
     "src/stress_evaluator.py",
     "src/stress_reporter.py",
     "src/stress_test.py",
     "src/visualize_results.py",
+    "src/application_manager.py",
+    "src/main.py",
 )
 
 

@@ -186,6 +186,8 @@ menu loop            command dispatch        bounded queue backpressure
                      calls message_handler   enqueues COBS frames
 ```
 
+- The read thread timestamps each frame as it arrives and queues `(received_at, frame)`. While the handler runs, that value is available as `serial_interface.frame_received_at`; latency measurements must use it, not the time the handler happens to run.
+- Do not log per frame at `INFO` or above on the publish/receive path: the logging cost shows up in the measured latency. Use `logger.debug`. To see per-frame traffic, point `LOG_CFG` at a config that sets the `serial_interface` and root loggers to `DEBUG`.
 - All threads are **daemon threads** (`daemon=True`) and use a shared `stop_event` (`threading.Event`) for cooperative shutdown.
 - Python threads cannot be restarted; `set_baudrate()` creates new `Thread` objects after calling `close()`.
 - Do not call blocking I/O in the processing thread. Do not call `serial.write()` from the read thread.

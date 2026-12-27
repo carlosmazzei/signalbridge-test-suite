@@ -20,7 +20,9 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+import time
 from collections import defaultdict
+from contextvars import ContextVar
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
@@ -35,6 +37,13 @@ if TYPE_CHECKING:
 
 # Shortest decodable frame: one payload byte plus the checksum.
 MIN_CHECKSUMMED_LENGTH = 2
+
+# ``time.perf_counter()`` value taken by the read thread when the frame now being
+# dispatched came off the port.  Only set while the message handler runs, so
+# latency measurements can exclude the host's own queueing and processing delay.
+frame_received_at: ContextVar[float | None] = ContextVar(
+    "frame_received_at", default=None
+)
 
 setup_logging()
 
@@ -156,7 +165,9 @@ class SerialInterface:
         self.ser = None
         self.stop_event = threading.Event()
         self.message_handler: Callable[[int, bytes, bytes], None] | None = None
-        self.message_queue = queue.Queue(maxsize=self.MAX_QUEUE_SIZE)
+        self.message_queue: queue.Queue[tuple[float, bytes]] = queue.Queue(
+            maxsize=self.MAX_QUEUE_SIZE
+        )
         self.read_thread = threading.Thread(target=self._read_data)
         self.processing_thread = threading.Thread(target=self._process_messages)
         self.read_thread.daemon = True
@@ -248,7 +259,7 @@ class SerialInterface:
                     with self._write_lock:
                         bytes_writen = self.ser.write(message) or 0
                     self.statistics.record_sent(command, bytes_writen)
-                    logger.info("Published (encoded) `%s`", message)
+                    logger.debug("Published (encoded) `%s`", message)
             else:
                 logger.info("Serial port not open")
         except IndexError:
@@ -277,7 +288,7 @@ class SerialInterface:
                 self.ser.flush()
             # Raw frames carry no command id, so only the byte counter moves.
             self.statistics.record_sent_bytes(bytes_written)
-            logger.info("Wrote %d raw bytes", bytes_written)
+            logger.debug("Wrote %d raw bytes", bytes_written)
         except serial.SerialTimeoutException:
             logger.warning("Raw write timed out; output buffer full")
         except serial.SerialException:
@@ -312,12 +323,14 @@ class SerialInterface:
         logger.info("Start processing message thread...")
         while not self.stop_event.is_set():
             try:
-                byte_string = self.message_queue.get(timeout=0.1)
-                self._process_complete_message(byte_string)
+                received_at, byte_string = self.message_queue.get(timeout=0.1)
+                self._process_complete_message(byte_string, received_at)
             except queue.Empty:
                 continue
 
-    def _process_complete_message(self, byte_string: bytes) -> None:
+    def _process_complete_message(
+        self, byte_string: bytes, received_at: float | None = None
+    ) -> None:
         """Process a complete message."""
         try:
             decoded_data: bytes = cobs.decode(byte_string)
@@ -334,7 +347,11 @@ class SerialInterface:
             # Add a counter of commands
             self.statistics.record_received_command(command)
             if self.message_handler:
-                self.message_handler(command, decoded_data, byte_string)
+                token = frame_received_at.set(received_at)
+                try:
+                    self.message_handler(command, decoded_data, byte_string)
+                finally:
+                    frame_received_at.reset(token)
         except (IndexError, cobs.DecodeError):  # fmt: skip
             logger.exception("Error processing message")
 
@@ -345,10 +362,10 @@ class SerialInterface:
             return False
         return calculate_checksum(decoded_data[:-1]) == decoded_data[-1:]
 
-    def _enqueue_message(self, frame: bytes) -> None:
+    def _enqueue_message(self, frame: bytes, received_at: float) -> None:
         """Queue a complete frame, dropping it if the consumer is saturated."""
         try:
-            self.message_queue.put_nowait(frame)
+            self.message_queue.put_nowait((received_at, frame))
         except queue.Full:
             # Never block the read thread on a stalled consumer: shed the frame
             # and keep draining the port.
@@ -360,12 +377,13 @@ class SerialInterface:
 
     def _handle_received_data(self, data: bytes, max_message_size: int) -> None:
         """Handle received data and put complete messages in the queue."""
+        received_at = time.perf_counter()
         self.statistics.record_received_bytes(len(data))
 
         for byte in data:
             if byte == 0:  # COBS packet delimiter
                 if self.buffer:  # Only process if we have a complete packet
-                    self._enqueue_message(bytes(self.buffer))
+                    self._enqueue_message(bytes(self.buffer), received_at)
                     self.buffer.clear()  # Clear buffer only after processing
             else:
                 self.buffer.append(byte)
