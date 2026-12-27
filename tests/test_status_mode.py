@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 import logging
 import time
 from types import SimpleNamespace
@@ -312,7 +312,7 @@ class TestFmtTimestamp:
     def test_nonzero_returns_formatted_string(self) -> None:
         """A known nonzero timestamp produces the expected datetime string."""
         ts = 1700000000
-        expected = datetime.datetime.fromtimestamp(ts, tz=datetime.UTC).strftime(
+        expected = dt.datetime.fromtimestamp(ts, tz=dt.UTC).strftime(
             "%Y-%m-%d %H:%M:%S"
         )
         assert StatusMode._fmt_timestamp(ts) == expected

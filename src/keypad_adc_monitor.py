@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 import logging
 import threading
 import time
@@ -107,8 +107,8 @@ class KeypadAdcMonitor:
     @staticmethod
     def _fmt_ts(ts: float) -> str:
         """Format a Unix timestamp as HH:MM:SS.mmm (UTC)."""
-        dt = datetime.datetime.fromtimestamp(ts, tz=datetime.UTC)
-        return dt.strftime("%H:%M:%S.") + f"{dt.microsecond // 1000:03d}"
+        moment = dt.datetime.fromtimestamp(ts, tz=dt.UTC)
+        return moment.strftime("%H:%M:%S.") + f"{moment.microsecond // 1000:03d}"
 
     def _build_adc_table(self) -> Table:
         """Build a Rich table showing per-channel ADC history."""

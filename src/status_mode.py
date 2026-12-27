@@ -15,7 +15,7 @@
 
 """Status mode module."""
 
-import datetime
+import datetime as dt
 import logging
 import time
 from dataclasses import dataclass
@@ -199,9 +199,7 @@ class StatusMode:
         """Format a Unix timestamp as a UTC datetime string, or 'N/A' if zero."""
         if ts == 0:
             return "N/A"
-        return datetime.datetime.fromtimestamp(ts, tz=datetime.UTC).strftime(
-            "%Y-%m-%d %H:%M:%S"
-        )
+        return dt.datetime.fromtimestamp(ts, tz=dt.UTC).strftime("%Y-%m-%d %H:%M:%S")
 
     def _display_statistics_status(self) -> None:
         """Display statistics status with Rich tables."""

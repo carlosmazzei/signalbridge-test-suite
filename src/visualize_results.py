@@ -305,7 +305,8 @@ class VisualizeResults:
         test_data: list[np.ndarray],
         stats_data: list[dict[str, float]],
         samples: int,
-        jitter: bool,  # noqa: FBT001  # Boolean positional argument intentionally allowed
+        *,
+        jitter: bool,
     ) -> None:
         """Plot the processed data."""
         try:

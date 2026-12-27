@@ -277,7 +277,9 @@ def test_plot_boxplot(visualize_results: VisualizeResults) -> None:
         mock_ax1.get_xticklabels.return_value = [Mock() for _ in labels]
         mock_ax2.get_xticklabels.return_value = [Mock() for _ in labels]
 
-        visualize_results.plot_boxplot(labels, test_data, stats_data, samples, jitter)
+        visualize_results.plot_boxplot(
+            labels, test_data, stats_data, samples, jitter=jitter
+        )
 
         # Verify plotting calls
         mock_ax1.boxplot.assert_called_once()
