@@ -29,7 +29,9 @@ from base_test import (
     DEFAULT_MESSAGE_LENGTH,
     DEFAULT_SAMPLES,
     DEFAULT_WAIT_TIME,
+    MAX_MESSAGE_LENGTH,
     MAX_SAMPLE_SIZE,
+    MIN_MESSAGE_LENGTH,
     BaseTest,
 )
 from const import TEST_RESULTS_FOLDER
@@ -201,7 +203,7 @@ class LatencyTest(BaseTest):
         message_length = self._get_user_input(
             "(2/7) Enter message length (min 6 to max 10)", DEFAULT_MESSAGE_LENGTH
         )
-        if message_length < 6 or message_length > 10:  # noqa: PLR2004  # 6 and 10 are COBS overhead bounds
+        if not MIN_MESSAGE_LENGTH <= message_length <= MAX_MESSAGE_LENGTH:
             message_length = DEFAULT_MESSAGE_LENGTH
             logger.info("Invalid message length. Using default value.")
 

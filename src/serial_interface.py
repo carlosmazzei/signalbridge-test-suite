@@ -33,6 +33,9 @@ from logger_config import setup_logging
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+# Shortest decodable frame: one payload byte plus the checksum.
+MIN_CHECKSUMMED_LENGTH = 2
+
 setup_logging()
 
 logger = logging.getLogger(__name__)
@@ -338,7 +341,7 @@ class SerialInterface:
     @staticmethod
     def _checksum_ok(decoded_data: bytes) -> bool:
         """Return whether the trailing XOR byte matches the preceding payload."""
-        if len(decoded_data) < 2:  # noqa: PLR2004  # payload + checksum minimum
+        if len(decoded_data) < MIN_CHECKSUMMED_LENGTH:
             return False
         return calculate_checksum(decoded_data[:-1]) == decoded_data[-1:]
 
